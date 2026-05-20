@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Admin ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-admin-menu="dashboard" data-admin-title="📊 Dashboard">
+
+<div id="adminLayout"></div>
+
+<template id="contentTpl">
+  <div class="admin-stats-grid" id="statsGrid"></div>
+
+  <div class="admin-card reveal" style="margin-top:2rem;">
+    <h3 class="admin-card-title">📦 Dernières commandes</h3>
+    <div id="dernieres"></div>
+  </div>
+
+  <div class="admin-card reveal" style="margin-top:2rem;">
+    <h3 class="admin-card-title">👥 Derniers inscrits</h3>
+    <div id="inscrits"></div>
+  </div>
+</template>
+
+<script src="/assets/js/admin-layout.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+document.getElementById('adminContent').innerHTML = document.getElementById('contentTpl').innerHTML;
+
+fetch('/api/admin/dashboard', { credentials: 'same-origin' })
+  .then(r => r.json())
+  .then(d => {
+    const s = d.stats;
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="admin-stat-card reveal"><div class="ico">👥</div><div class="num">${s.nb_clients}</div><div class="lab">Clients</div></div>
+      <div class="admin-stat-card reveal"><div class="ico">📦</div><div class="num">${s.nb_commandes}</div><div class="lab">Commandes</div></div>
+      <div class="admin-stat-card reveal"><div class="ico">💰</div><div class="num">${parseFloat(s.revenus).toFixed(2)} $</div><div class="lab">Revenus</div></div>
+      <div class="admin-stat-card reveal"><div class="ico">🍓</div><div class="num">${s.nb_produits}</div><div class="lab">Produits actifs</div></div>
+    `;
+
+    const dernieresHtml = d.dernieres_commandes.length === 0
+      ? '<p style="color:var(--text-light);">Aucune commande pour le moment.</p>'
+      : `<div class="cmd-table-wrap"><table class="cmd-table">
+          <thead><tr><th>N°</th><th>Client</th><th>Date</th><th>Total</th><th>Statut</th></tr></thead>
+          <tbody>${d.dernieres_commandes.map(c => `
+            <tr>
+              <td><strong>${c.numero_commande}</strong></td>
+              <td>${escapeHtml(c.prenom)} ${escapeHtml(c.nom)}</td>
+              <td>${new Date(c.date_commande).toLocaleDateString('fr-CA')}</td>
+              <td>${parseFloat(c.total).toFixed(2)} $</td>
+              <td><span class="statut-badge statut-${c.statut}">${(STATUT_LABELS[c.statut]||{}).lab||c.statut}</span></td>
+            </tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('dernieres').innerHTML = dernieresHtml;
+
+    const inscritsHtml = d.derniers_inscrits.length === 0
+      ? '<p style="color:var(--text-light);">Aucun inscrit.</p>'
+      : `<div class="cmd-table-wrap"><table class="cmd-table">
+          <thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Inscription</th></tr></thead>
+          <tbody>${d.derniers_inscrits.map(u => `
+            <tr>
+              <td>${escapeHtml(u.prenom)} ${escapeHtml(u.nom)}</td>
+              <td>${escapeHtml(u.email)}</td>
+              <td>${u.role === 'admin' ? '👑 Admin' : '👤 Client'}</td>
+              <td>${new Date(u.date_creation).toLocaleDateString('fr-CA')}</td>
+            </tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('inscrits').innerHTML = inscritsHtml;
+    observeReveals();
+  });
+</script>
+</body>
+</html>

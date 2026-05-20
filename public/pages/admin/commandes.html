@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Commandes — Admin ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-admin-menu="commandes" data-admin-title="📦 Gestion des commandes">
+
+<div id="adminLayout"></div>
+
+<template id="contentTpl">
+  <div class="admin-stats-grid" id="statsGrid"></div>
+
+  <div class="admin-card reveal" style="margin-top:2rem;">
+    <h3 class="admin-card-title">Toutes les commandes</h3>
+    <div id="cmdList"></div>
+  </div>
+</template>
+
+<script src="/assets/js/admin-layout.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+const STATUTS = ['en_attente','confirmee','en_preparation','expedie','livree','annulee'];
+
+async function loadCommandes() {
+  const r = await fetch('/api/admin/commandes', { credentials: 'same-origin' });
+  const d = await r.json();
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="admin-stat-card reveal"><div class="ico">📦</div><div class="num">${d.stats.total}</div><div class="lab">Total commandes</div></div>
+    <div class="admin-stat-card reveal"><div class="ico">⏳</div><div class="num">${d.stats.en_attente}</div><div class="lab">En attente</div></div>
+    <div class="admin-stat-card reveal"><div class="ico">💰</div><div class="num">${parseFloat(d.stats.revenus).toFixed(2)} $</div><div class="lab">Revenus</div></div>
+  `;
+  observeReveals();
+
+  if (d.commandes.length === 0) {
+    document.getElementById('cmdList').innerHTML = '<p style="color:var(--text-light);">Aucune commande.</p>';
+    return;
+  }
+
+  document.getElementById('cmdList').innerHTML = `
+    <div class="cmd-table-wrap"><table class="cmd-table">
+      <thead><tr>
+        <th>N°</th><th>Client</th><th>Date</th><th>Articles</th><th>Total</th><th>Statut</th><th>Actions</th>
+      </tr></thead>
+      <tbody>${d.commandes.map(c => `
+        <tr>
+          <td><strong>${c.numero_commande}</strong></td>
+          <td>${escapeHtml(c.prenom)} ${escapeHtml(c.nom)}<br><span style="font-size:.78rem;color:var(--text-light);">${escapeHtml(c.email)}</span></td>
+          <td>${new Date(c.date_commande).toLocaleDateString('fr-CA')}</td>
+          <td>${c.nb_articles}</td>
+          <td>${parseFloat(c.total).toFixed(2)} $</td>
+          <td><span class="statut-badge statut-${c.statut}">${(STATUT_LABELS[c.statut]||{}).lab||c.statut}</span></td>
+          <td>
+            <select onchange="updateStatut(${c.id}, this.value)">
+              ${STATUTS.map(s => `<option value="${s}" ${s === c.statut ? 'selected' : ''}>${(STATUT_LABELS[s]||{}).lab||s}</option>`).join('')}
+            </select>
+          </td>
+        </tr>`).join('')}
+      </tbody></table></div>`;
+  observeReveals();
+}
+
+async function updateStatut(id, statut) {
+  const r = await fetch('/api/admin/commande/statut', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ commande_id: id, statut }),
+  });
+  const d = await r.json();
+  if (d.success) {
+    showToast(d.message, 'ok');
+    loadCommandes();
+  } else {
+    showToast(d.message || 'Erreur.', 'err');
+  }
+}
+
+document.getElementById('adminContent').innerHTML = document.getElementById('contentTpl').innerHTML;
+observeReveals();
+loadCommandes();
+</script>
+</body>
+</html>

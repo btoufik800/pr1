@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon profil — ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-current="profil">
+
+<div id="layoutTop"></div>
+
+<div class="main-content">
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h1 class="section-title">Mon <span class="accent">profil</span></h1>
+        <p class="section-subtitle">Gérez vos informations et consultez vos commandes</p>
+      </div>
+
+      <div id="profilFlash"></div>
+
+      <div class="profil-grid" id="profilGrid">
+        <div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--text-light);">Chargement…</div>
+      </div>
+
+      <div class="profil-section reveal" id="commandesSection" style="display:none;margin-top:3rem;">
+        <h2 style="font-family:Montserrat,sans-serif;font-size:1.4rem;font-weight:700;color:var(--text-dark);margin-bottom:1.5rem;">📦 Mes commandes</h2>
+        <div id="commandesList"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="layoutBottom"></div>
+
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+function statutBadge(s) {
+  const m = STATUT_LABELS[s] || { lab: s, icon: '•' };
+  return `<span class="statut-badge statut-${s}">${m.icon} ${m.lab}</span>`;
+}
+
+async function loadProfil() {
+  const r = await fetch('/api/client/profil', { credentials: 'same-origin' });
+  if (!r.ok) { showToast('Erreur chargement profil.', 'err'); return; }
+  const d = await r.json();
+  const u = d.user;
+  const initials = ((u.prenom || '?').charAt(0) + (u.nom || '?').charAt(0)).toUpperCase();
+
+  // Carte profil + formulaire
+  document.getElementById('profilGrid').innerHTML = `
+    <div class="profil-card reveal">
+      <div class="avatar">${initials}</div>
+      <h2 class="profil-name">${escapeHtml(u.prenom)} ${escapeHtml(u.nom)}</h2>
+      <div class="profil-role ${u.role === 'admin' ? 'role-admin' : ''}">${u.role === 'admin' ? '👑 Administrateur' : '👤 Client'}</div>
+      <div class="profil-info">
+        <div class="profil-info-line"><span>📧</span> ${escapeHtml(u.email)}</div>
+        ${u.telephone ? `<div class="profil-info-line"><span>📞</span> ${escapeHtml(u.telephone)}</div>` : ''}
+        ${u.ville ? `<div class="profil-info-line"><span>📍</span> ${escapeHtml(u.ville)}, ${escapeHtml(u.province || '')}</div>` : ''}
+        <div class="profil-info-line"><span>📅</span> Inscrit depuis le ${new Date(u.date_creation).toLocaleDateString('fr-CA')}</div>
+      </div>
+      <div class="profil-stats">
+        <div class="profil-stat"><div class="num">${d.stats.nb_commandes}</div><div class="lab">Commandes</div></div>
+        <div class="profil-stat"><div class="num">${parseFloat(d.stats.total_depense).toFixed(2)} $</div><div class="lab">Total dépensé</div></div>
+      </div>
+    </div>
+
+    <div class="profil-section reveal">
+      <h2 style="font-family:Montserrat,sans-serif;font-size:1.4rem;font-weight:700;color:var(--text-dark);margin-bottom:1.5rem;">✏️ Modifier mes informations</h2>
+      <form id="profilForm">
+        <div class="form-row">
+          <div class="form-group"><label>Prénom *</label><input type="text" name="prenom" value="${escapeHtml(u.prenom)}" required></div>
+          <div class="form-group"><label>Nom *</label><input type="text" name="nom" value="${escapeHtml(u.nom)}" required></div>
+        </div>
+        <div class="form-group"><label>Téléphone</label><input type="tel" name="telephone" value="${escapeHtml(u.telephone || '')}"></div>
+        <div class="form-group"><label>Adresse</label><input type="text" name="adresse" value="${escapeHtml(u.adresse || '')}"></div>
+        <div class="form-row">
+          <div class="form-group"><label>Ville</label><input type="text" name="ville" value="${escapeHtml(u.ville || '')}"></div>
+          <div class="form-group"><label>Code postal</label><input type="text" name="code_postal" value="${escapeHtml(u.code_postal || '')}"></div>
+        </div>
+        <div class="form-group">
+          <label>Province</label>
+          <select name="province">
+            ${['QC','ON','BC','AB','MB','SK','NS','NB'].map(v => `<option value="${v}" ${u.province === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+        </div>
+        <button type="submit" class="btn-submit">Mettre à jour →</button>
+      </form>
+    </div>
+  `;
+
+  // Liste des commandes
+  if (d.commandes.length > 0) {
+    document.getElementById('commandesSection').style.display = '';
+    document.getElementById('commandesList').innerHTML = `
+      <div class="cmd-table-wrap">
+        <table class="cmd-table">
+          <thead><tr>
+            <th>N° commande</th><th>Date</th><th>Articles</th><th>Total</th><th>Statut</th>
+          </tr></thead>
+          <tbody>
+            ${d.commandes.map(c => `
+              <tr>
+                <td><strong>${c.numero_commande}</strong></td>
+                <td>${new Date(c.date_commande).toLocaleDateString('fr-CA')}</td>
+                <td>${c.nb_articles}</td>
+                <td>${parseFloat(c.total).toFixed(2)} $</td>
+                <td>${statutBadge(c.statut)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // Soumission du formulaire profil
+  document.getElementById('profilForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const r2 = await fetch('/api/client/profil', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(fd),
+    });
+    const d2 = await r2.json();
+    const slot = document.getElementById('profilFlash');
+    if (d2.success) {
+      slot.innerHTML = `<div class="flash flash-success">✅ ${d2.message}</div>`;
+      setTimeout(() => loadProfil(), 800);
+    } else {
+      slot.innerHTML = `<div class="flash flash-error">⚠️ ${d2.message}</div>`;
+    }
+  });
+
+  observeReveals();
+}
+
+loadProfil();
+</script>
+</body>
+</html>

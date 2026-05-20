@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Utilisateurs — Admin ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-admin-menu="utilisateurs" data-admin-title="👥 Gestion des utilisateurs">
+
+<div id="adminLayout"></div>
+
+<template id="contentTpl">
+  <div class="admin-card reveal">
+    <h3 class="admin-card-title">Tous les utilisateurs</h3>
+    <div id="userList"></div>
+  </div>
+</template>
+
+<script src="/assets/js/admin-layout.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+async function loadUsers() {
+  const r = await fetch('/api/admin/utilisateurs', { credentials: 'same-origin' });
+  const d = await r.json();
+  const me = d.currentUserId;
+
+  if (d.utilisateurs.length === 0) {
+    document.getElementById('userList').innerHTML = '<p style="color:var(--text-light);">Aucun utilisateur.</p>';
+    return;
+  }
+
+  document.getElementById('userList').innerHTML = `
+    <div class="cmd-table-wrap"><table class="cmd-table">
+      <thead><tr><th>#</th><th>Nom</th><th>Email</th><th>Rôle</th><th>Commandes</th><th>Inscription</th><th>Statut</th><th>Actions</th></tr></thead>
+      <tbody>${d.utilisateurs.map(u => {
+        const isMe = u.id === me;
+        return `<tr ${u.actif === 0 ? 'style="opacity:.55"' : ''}>
+          <td>${u.id}</td>
+          <td>${escapeHtml(u.prenom)} ${escapeHtml(u.nom)}${isMe ? ' <span style="font-size:.7rem;background:var(--primary);color:#fff;padding:.1rem .4rem;border-radius:8px;">vous</span>' : ''}</td>
+          <td>${escapeHtml(u.email)}</td>
+          <td>${u.role === 'admin' ? '👑 Admin' : '👤 Client'}</td>
+          <td>${u.nb_commandes}</td>
+          <td>${new Date(u.date_creation).toLocaleDateString('fr-CA')}</td>
+          <td>${u.actif === 1 ? '✅ Actif' : '⛔ Désactivé'}</td>
+          <td>${isMe ? '<em style="color:var(--text-light);">—</em>' : `
+            ${u.role === 'client'
+              ? `<button class="btn-detail" onclick="userAction(${u.id}, 'promote')">↑ Promouvoir</button>`
+              : `<button class="btn-detail" onclick="userAction(${u.id}, 'demote')">↓ Rétrograder</button>`}
+            <button class="btn-detail" onclick="userAction(${u.id}, 'toggle')">${u.actif === 1 ? '⛔' : '✓'}</button>
+          `}</td>
+        </tr>`;
+      }).join('')}
+      </tbody></table></div>`;
+}
+
+async function userAction(id, action) {
+  const r = await fetch('/api/admin/utilisateur', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ user_id: id, action }),
+  });
+  const d = await r.json();
+  showToast(d.message || 'Erreur.', d.success ? 'ok' : 'err');
+  if (d.success) loadUsers();
+}
+
+document.getElementById('adminContent').innerHTML = document.getElementById('contentTpl').innerHTML;
+observeReveals();
+loadUsers();
+</script>
+</body>
+</html>

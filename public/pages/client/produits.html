@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nos Produits — ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-current="produits">
+
+<div id="layoutTop"></div>
+
+<div class="main-content">
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h1 class="section-title">Nos <span class="accent">confitures</span></h1>
+        <p class="section-subtitle">Une sélection variée pour toutes les saisons</p>
+      </div>
+
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-btn active" onclick="filterProducts('all', this)">Toutes</button>
+      </div>
+
+      <div class="products-grid" id="productsGrid">
+        <div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--text-light);">Chargement…</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="layoutBottom"></div>
+
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+function badgeClass(b) {
+  if (!b) return '';
+  if (b === 'Populaire') return 'badge-popular';
+  if (b === 'Nouveau')   return 'badge-new';
+  return 'badge-seasonal';
+}
+
+fetch('/api/produits', { credentials: 'same-origin' })
+  .then(r => r.json())
+  .then(d => {
+    // Filtres par catégorie
+    const filterBar = document.getElementById('filterBar');
+    d.categories.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'filter-btn';
+      btn.textContent = c.nom;
+      btn.onclick = (e) => filterProducts(c.id, e.currentTarget);
+      filterBar.appendChild(btn);
+    });
+
+    // Grille de produits
+    const grid = document.getElementById('productsGrid');
+    if (d.produits.length === 0) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--text-light);">Aucun produit disponible.</div>';
+      return;
+    }
+    grid.innerHTML = d.produits.map(p => {
+      const icon = getProductIcon(p.nom);
+      const stockClass = p.stock <= 5 ? 'low' : '';
+      const desc = (p.description || '').substring(0, 90);
+      const badgeHtml = p.badge ? `<span class="product-badge ${badgeClass(p.badge)}">${escapeHtml(p.badge)}</span>` : '';
+      return `
+        <div class="product-card reveal" data-cat="${p.categorie_id || ''}">
+          <div class="product-img">
+            ${badgeHtml}
+            <span style="animation:float 3s ease-in-out infinite;">${icon}</span>
+          </div>
+          <div class="product-body">
+            <div class="product-name">${escapeHtml(p.nom)}</div>
+            <div class="product-desc">${escapeHtml(desc)}${(p.description||'').length>90?'...':''}</div>
+            <div class="product-meta">
+              <span class="product-price">${parseFloat(p.prix).toFixed(2)} $</span>
+              <span class="product-stock ${stockClass}">Stock: ${p.stock}</span>
+            </div>
+            <div class="product-actions">
+              <button class="btn-detail" onclick="showProductDetails(${p.id})">Détails</button>
+              <button class="btn-add-cart" onclick="addToCart(${p.id}, '${escapeHtml(p.nom).replace(/'/g, "\\'")}', ${p.prix})" ${p.stock <= 0 ? 'disabled' : ''}>
+                ${p.stock > 0 ? '🛒 Ajouter' : 'Épuisé'}
+              </button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+    observeReveals();
+  });
+</script>
+</body>
+</html>

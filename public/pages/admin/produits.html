@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Produits — Admin ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-admin-menu="produits" data-admin-title="🍓 Gestion des produits">
+
+<div id="adminLayout"></div>
+
+<template id="contentTpl">
+  <div class="admin-card reveal">
+    <h3 class="admin-card-title" id="formTitle">➕ Ajouter un produit</h3>
+    <form id="prodForm">
+      <input type="hidden" name="action" id="prodAction" value="add">
+      <input type="hidden" name="id" id="prodId" value="">
+      <div class="form-row">
+        <div class="form-group"><label>Nom *</label><input type="text" name="nom" id="prodNom" required></div>
+        <div class="form-group"><label>Prix *</label><input type="number" name="prix" id="prodPrix" step="0.01" min="0.01" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Catégorie</label>
+          <select name="categorie_id" id="prodCat"><option value="">— aucune —</option></select>
+        </div>
+        <div class="form-group"><label>Stock</label><input type="number" name="stock" id="prodStock" min="0" value="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Format</label><input type="text" name="format" id="prodFormat" value="Pot de 250ml"></div>
+        <div class="form-group"><label>Badge</label><input type="text" name="badge" id="prodBadge" placeholder="Populaire / Nouveau / Saisonnier"></div>
+      </div>
+      <div class="form-group"><label>Description</label><textarea name="description" id="prodDesc" rows="2"></textarea></div>
+      <div class="form-group"><label>Ingrédients</label><textarea name="ingredients" id="prodIng" rows="2"></textarea></div>
+      <div style="display:flex;gap:.75rem;">
+        <button type="submit" class="btn-submit">Enregistrer →</button>
+        <button type="button" class="btn-detail" id="cancelEdit" style="display:none;">Annuler</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="admin-card reveal" style="margin-top:2rem;">
+    <h3 class="admin-card-title">Tous les produits</h3>
+    <div id="prodList"></div>
+  </div>
+</template>
+
+<script src="/assets/js/admin-layout.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+let CATEGORIES = [];
+
+async function loadProduits() {
+  const r = await fetch('/api/admin/produits', { credentials: 'same-origin' });
+  const d = await r.json();
+  CATEGORIES = d.categories;
+
+  const sel = document.getElementById('prodCat');
+  sel.innerHTML = '<option value="">— aucune —</option>' +
+    d.categories.map(c => `<option value="${c.id}">${escapeHtml(c.nom)}</option>`).join('');
+
+  if (d.produits.length === 0) {
+    document.getElementById('prodList').innerHTML = '<p style="color:var(--text-light);">Aucun produit.</p>';
+    return;
+  }
+  document.getElementById('prodList').innerHTML = `
+    <div class="cmd-table-wrap"><table class="cmd-table">
+      <thead><tr><th>#</th><th>Nom</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Badge</th><th>Statut</th><th>Actions</th></tr></thead>
+      <tbody>${d.produits.map(p => `
+        <tr ${p.actif === 0 ? 'style="opacity:.5"' : ''}>
+          <td>${p.id}</td>
+          <td><strong>${escapeHtml(p.nom)}</strong></td>
+          <td>${escapeHtml(p.cat_nom || '—')}</td>
+          <td>${parseFloat(p.prix).toFixed(2)} $</td>
+          <td>${p.stock}</td>
+          <td>${escapeHtml(p.badge || '—')}</td>
+          <td>${p.actif === 1 ? '✅ Actif' : '❌ Inactif'}</td>
+          <td>
+            <button class="btn-detail" onclick='editProduit(${JSON.stringify(p)})'>✏️</button>
+            ${p.actif === 1
+              ? `<button class="btn-detail" onclick="toggleProduit(${p.id}, 'delete')" style="color:#c00;">🗑</button>`
+              : `<button class="btn-detail" onclick="toggleProduit(${p.id}, 'restore')">↻</button>`}
+          </td>
+        </tr>`).join('')}
+      </tbody></table></div>`;
+}
+
+function resetForm() {
+  document.getElementById('formTitle').textContent = '➕ Ajouter un produit';
+  document.getElementById('prodAction').value = 'add';
+  document.getElementById('prodId').value = '';
+  document.getElementById('prodForm').reset();
+  document.getElementById('cancelEdit').style.display = 'none';
+}
+
+function editProduit(p) {
+  document.getElementById('formTitle').textContent = '✏️ Modifier : ' + p.nom;
+  document.getElementById('prodAction').value = 'edit';
+  document.getElementById('prodId').value = p.id;
+  document.getElementById('prodNom').value = p.nom;
+  document.getElementById('prodPrix').value = p.prix;
+  document.getElementById('prodCat').value = p.categorie_id || '';
+  document.getElementById('prodStock').value = p.stock;
+  document.getElementById('prodFormat').value = p.format;
+  document.getElementById('prodBadge').value = p.badge || '';
+  document.getElementById('prodDesc').value = p.description || '';
+  document.getElementById('prodIng').value = p.ingredients || '';
+  document.getElementById('cancelEdit').style.display = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function toggleProduit(id, action) {
+  if (action === 'delete' && !confirm('Désactiver ce produit ?')) return;
+  const r = await fetch('/api/admin/produits', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ action, id }),
+  });
+  const d = await r.json();
+  showToast(d.message || 'Erreur.', d.success ? 'ok' : 'err');
+  if (d.success) loadProduits();
+}
+
+document.getElementById('adminContent').innerHTML = document.getElementById('contentTpl').innerHTML;
+observeReveals();
+document.getElementById('cancelEdit').addEventListener('click', resetForm);
+
+document.getElementById('prodForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target).entries());
+  const r = await fetch('/api/admin/produits', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(fd),
+  });
+  const d = await r.json();
+  showToast(d.message || 'Erreur.', d.success ? 'ok' : 'err');
+  if (d.success) { resetForm(); loadProduits(); }
+});
+
+loadProduits();
+</script>
+</body>
+</html>

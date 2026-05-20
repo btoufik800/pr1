@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blogue — ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-current="blog">
+
+<div id="layoutTop"></div>
+
+<div class="main-content">
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h1 class="section-title">Notre <span class="accent">blogue</span></h1>
+        <p class="section-subtitle">Recettes, actualités et conseils pour profiter de nos confitures</p>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-btn active" onclick="filterBlog('all', this)">Tous</button>
+        <button class="filter-btn"        onclick="filterBlog('recettes', this)">🍰 Recettes</button>
+        <button class="filter-btn"        onclick="filterBlog('actualites', this)">📰 Actualités</button>
+        <button class="filter-btn"        onclick="filterBlog('conseils', this)">💡 Conseils</button>
+      </div>
+
+      <div class="blog-grid" id="blogGrid">
+        <div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--text-light);">Chargement…</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="layoutBottom"></div>
+
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+const CAT_ICONS = { recettes: '🍰', actualites: '📰', conseils: '💡' };
+
+fetch('/api/articles', { credentials: 'same-origin' })
+  .then(r => r.json())
+  .then(d => {
+    const grid = document.getElementById('blogGrid');
+    if (!d.articles || d.articles.length === 0) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:3rem;color:var(--text-light);">Aucun article pour le moment.</div>';
+      return;
+    }
+    grid.innerHTML = d.articles.map(a => {
+      const date = new Date(a.date_publication).toLocaleDateString('fr-CA', { year:'numeric', month:'long', day:'numeric' });
+      return `
+        <article class="blog-card reveal" data-cat="${a.categorie}">
+          <div class="blog-thumb">${CAT_ICONS[a.categorie] || '📝'}</div>
+          <div class="blog-body">
+            <span class="blog-cat">${a.categorie}</span>
+            <h3 class="blog-title">${escapeHtml(a.titre)}</h3>
+            <div class="blog-date">${date}</div>
+            <p class="blog-excerpt">${escapeHtml(a.extrait || '')}</p>
+            <button class="btn-read" onclick="showArticle(${a.id})">Lire la suite →</button>
+          </div>
+        </article>`;
+    }).join('');
+    observeReveals();
+  });
+</script>
+</body>
+</html>

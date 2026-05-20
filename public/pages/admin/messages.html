@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messages — Admin ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-admin-menu="messages" data-admin-title="✉️ Messages de contact">
+
+<div id="adminLayout"></div>
+
+<template id="contentTpl">
+  <div class="admin-card reveal">
+    <h3 class="admin-card-title">Tous les messages reçus</h3>
+    <div id="msgList"></div>
+  </div>
+</template>
+
+<script src="/assets/js/admin-layout.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+async function loadMessages() {
+  const r = await fetch('/api/admin/messages', { credentials: 'same-origin' });
+  const d = await r.json();
+  if (d.messages.length === 0) {
+    document.getElementById('msgList').innerHTML = '<p style="color:var(--text-light);">Aucun message.</p>';
+    return;
+  }
+  document.getElementById('msgList').innerHTML = d.messages.map(m => `
+    <div class="msg-card ${m.lu === 0 ? 'unread' : ''}" style="border:1px solid var(--border);border-left:4px solid ${m.lu === 0 ? 'var(--primary)' : 'var(--border)'};border-radius:12px;padding:1.25rem;margin-bottom:1rem;background:${m.lu === 0 ? 'var(--primary-xlight)' : '#fff'};">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:.5rem;">
+        <div>
+          <strong style="font-family:Montserrat,sans-serif;">${escapeHtml(m.nom)}</strong>
+          <span style="color:var(--text-light);font-size:.85rem;"> — ${escapeHtml(m.email)}</span>
+          ${m.telephone ? ` <span style="color:var(--text-light);font-size:.85rem;">• ${escapeHtml(m.telephone)}</span>` : ''}
+        </div>
+        <div style="font-size:.82rem;color:var(--text-light);">${new Date(m.date_envoi).toLocaleString('fr-CA')}</div>
+      </div>
+      <div style="white-space:pre-wrap;line-height:1.6;color:var(--text-med);">${escapeHtml(m.message)}</div>
+      <div style="margin-top:.75rem;text-align:right;">
+        <button class="btn-detail" style="color:#c00;" onclick="deleteMessage(${m.id})">🗑 Supprimer</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function deleteMessage(id) {
+  if (!confirm('Supprimer ce message ?')) return;
+  const r = await fetch('/api/admin/message', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ id, action: 'delete' }),
+  });
+  const d = await r.json();
+  showToast(d.message || 'Erreur.', d.success ? 'ok' : 'err');
+  if (d.success) loadMessages();
+}
+
+document.getElementById('adminContent').innerHTML = document.getElementById('contentTpl').innerHTML;
+observeReveals();
+loadMessages();
+</script>
+</body>
+</html>

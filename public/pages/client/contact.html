@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact — ÉcoDélices</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body data-current="contact">
+
+<div id="layoutTop"></div>
+
+<div class="main-content">
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h1 class="section-title"><span class="accent">Contactez</span>-nous</h1>
+        <p class="section-subtitle">Une question ? Une suggestion ? Notre équipe vous répond sous 24h</p>
+      </div>
+
+      <div class="contact-grid">
+        <div class="contact-info">
+          <div class="contact-block reveal">
+            <div class="contact-icon">📍</div>
+            <div class="contact-title">Notre adresse</div>
+            <div class="contact-text">123 Rue des Vergers<br>Montréal, QC H2X 1Y4<br>Canada</div>
+          </div>
+          <div class="contact-block reveal">
+            <div class="contact-icon">📞</div>
+            <div class="contact-title">Téléphone</div>
+            <div class="contact-text">(514) 555-0123<br>Lun–Ven, 9h–17h</div>
+          </div>
+          <div class="contact-block reveal">
+            <div class="contact-icon">✉️</div>
+            <div class="contact-title">Courriel</div>
+            <div class="contact-text">info@ecodelices.ca<br>commande@ecodelices.ca</div>
+          </div>
+          <div class="contact-block reveal">
+            <div class="contact-icon">🚚</div>
+            <div class="contact-title">Livraison</div>
+            <div class="contact-text">Partout au Québec<br>Délai 2-5 jours ouvrables</div>
+          </div>
+        </div>
+
+        <div class="contact-form-card reveal">
+          <h2>Envoyez-nous un message</h2>
+          <div id="contactFlash"></div>
+          <form id="contactForm">
+            <div class="form-row">
+              <div class="form-group"><label>Nom *</label><input type="text" name="nom" id="contactNom" required></div>
+              <div class="form-group"><label>Courriel *</label><input type="email" name="email" id="contactEmail" required></div>
+            </div>
+            <div class="form-group"><label>Téléphone</label><input type="tel" name="telephone" id="contactTel"></div>
+            <div class="form-group"><label>Message *</label><textarea name="message" rows="5" required></textarea></div>
+            <button type="submit" class="btn-submit">Envoyer mon message →</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="layoutBottom"></div>
+
+<script src="/assets/js/partials.js"></script>
+<script src="/assets/js/app.js"></script>
+<script>
+fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(d => {
+  if (d.loggedIn) {
+    document.getElementById('contactNom').value   = `${d.user.prenom} ${d.user.nom}`.trim();
+    document.getElementById('contactEmail').value = d.user.email || '';
+    document.getElementById('contactTel').value   = d.user.telephone || '';
+  }
+});
+
+document.getElementById('contactForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target).entries());
+  try {
+    const r = await fetch('/api/client/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(fd),
+    });
+    const d = await r.json();
+    const slot = document.getElementById('contactFlash');
+    if (d.success) {
+      slot.innerHTML = `<div class="flash flash-success">✅ ${d.message}</div>`;
+      e.target.reset();
+      // re-remplir nom/email
+      fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).then(s => {
+        if (s.loggedIn) {
+          document.getElementById('contactNom').value   = `${s.user.prenom} ${s.user.nom}`.trim();
+          document.getElementById('contactEmail').value = s.user.email || '';
+          document.getElementById('contactTel').value   = s.user.telephone || '';
+        }
+      });
+    } else {
+      slot.innerHTML = `<div class="flash flash-error">⚠️ ${d.message}</div>`;
+    }
+  } catch (err) {
+    showToast('Erreur de connexion.', 'err');
+  }
+});
+</script>
+</body>
+</html>
